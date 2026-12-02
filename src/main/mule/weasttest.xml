@@ -14,17 +14,15 @@
     <property key="path" value="${sftp.keyPath}"></property>
   </object>
   <!--
-    SFTP startup-order test. Defaults point at a dummy host with nothing
-    listening, so no SFTP server is needed:
-      - key file missing at connect time  -> "File '...' not found"
-      - key file present at connect time  -> connection refused
+    SFTP connection using the key written by sftpKeyWriter.
     Every value can be overridden with an app property in Runtime Manager.
-    Negative control: set sftp.identityFile to ${sftp.keyPath}.missing
+    Negative control: set sftp.identityFile to a path that doesn't exist and
+    /sftpconnectcheck should report "KEY FILE MISSING".
   -->
   <global-property doc:name="Global Property" name="sftp.identityFile" value="${sftp.keyPath}"></global-property>
-  <global-property doc:name="Global Property" name="sftp.host" value="127.0.0.1"></global-property>
-  <global-property doc:name="Global Property" name="sftp.port" value="2222"></global-property>
-  <global-property doc:name="Global Property" name="sftp.user" value="racetest"></global-property>
+  <global-property doc:name="Global Property" name="sftp.host" value="secure-ftp.phila.gov"></global-property>
+  <global-property doc:name="Global Property" name="sftp.port" value="22"></global-property>
+  <global-property doc:name="Global Property" name="sftp.user" value="SVC-PARSSFTPUSER"></global-property>
   <sftp:config doc:id="b7e3a1d4-2c58-4f9a-8e61-3d0f5a9c7b12" doc:name="SFTP Config" name="SFTP_Config">
     <sftp:connection host="${sftp.host}" identityFile="${sftp.identityFile}" port="${sftp.port}" username="${sftp.user}">
       <!-- A failed deploy-time connectivity test only logs; the app still starts -->
@@ -64,12 +62,17 @@ java!gov::phila::mule::KeyFileWriter::status()]]></ee:set-payload>
       <ee:transform doc:id="3b8e5c1f-7a24-4f96-9d03-c6a1e8b2f750" doc:name="Connected">
         <ee:message>
           <ee:set-payload><![CDATA[%dw 2.0
+import take from dw::core::Arrays
 output application/json
 ---
 {
   verdict: "OK: connected and logged in with the key file",
   identityFile: p('sftp.identityFile'),
-  entries: sizeOf(payload)
+  host: p('sftp.host'),
+  user: p('sftp.user'),
+  entryCount: sizeOf(payload),
+  // Basic "ls" of the login directory: names only, capped at 25. Directories get a trailing slash.
+  ls: take(payload map (item) -> item.attributes.fileName ++ (if (item.attributes.directory default false) "/" else ""), 25)
 }]]></ee:set-payload>
         </ee:message>
       </ee:transform>
