@@ -3,6 +3,16 @@
   <http:listener-config doc:id="0e35b799-a0a1-4399-a05f-a98e0dca905a" doc:name="HTTP Listener config" name="HTTP_Listener_config">
     <http:listener-connection host="0.0.0.0" port="8081"></http:listener-connection>
   </http:listener-config>
+  <!--
+    Writes the SSH_PRIVATE_KEY secure property (from Keeper via CI) to a file
+    at startup, since connectors like SFTP only accept a key file path.
+    Use identityFile="${sftp.keyPath}" on the SFTP connection.
+  -->
+  <global-property doc:name="Global Property" name="sftp.keyPath" value="${java.io.tmpdir}/sftp/id_key"></global-property>
+  <object doc:name="SFTP key file writer" name="sftpKeyWriter" class="gov.phila.mule.KeyFileWriter">
+    <property key="key" value="${SSH_PRIVATE_KEY}"></property>
+    <property key="path" value="${sftp.keyPath}"></property>
+  </object>
   <flow doc:id="7ab639d3-31b9-4191-ba75-19b630b6bdf7" name="weasttestFlow">
     <http:listener config-ref="HTTP_Listener_config" doc:id="c391c0fe-7c53-46b3-9010-1ec3b27ee0d3" doc:name="Listener" path="/hellomule"></http:listener>
     <ee:transform doc:id="36566473-761b-4dd9-a33b-ae35bfc60424" doc:name="Transform Message">
@@ -13,6 +23,18 @@ output application/json
 {
   "message": "Hello Mule 2"
 }]]></ee:set-payload>
+      </ee:message>
+    </ee:transform>
+  </flow>
+  <!-- DEBUG: reports whether the key file was written. Returns no key material. Remove once SFTP is wired up. -->
+  <flow doc:id="5b0d6a52-8f0e-4c1e-9a43-2f7d1c3e6a10" name="sftpKeyCheckFlow">
+    <http:listener config-ref="HTTP_Listener_config" doc:id="9e2c4f17-3b6d-4a8e-b1f5-7c0a2d9e4b38" doc:name="Listener" path="/sftpkeycheck"></http:listener>
+    <ee:transform doc:id="d41a7c3e-6f2b-4e9d-8a15-0b3c9e7f2d64" doc:name="Key file status">
+      <ee:message>
+        <ee:set-payload><![CDATA[%dw 2.0
+output application/json
+---
+java!gov::phila::mule::KeyFileWriter::status()]]></ee:set-payload>
       </ee:message>
     </ee:transform>
   </flow>

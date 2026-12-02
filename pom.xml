@@ -133,6 +133,13 @@
       <version>1.2.5</version>
       <classifier>mule-plugin</classifier>
     </dependency>
+    <!-- Mule API for the custom Java classes in src/main/java. Provided by the runtime. -->
+    <dependency>
+      <groupId>org.mule.runtime</groupId>
+      <artifactId>mule-api</artifactId>
+      <version>1.9.0</version>
+      <scope>provided</scope>
+    </dependency>
   </dependencies>
   <repositories>
     <repository>
