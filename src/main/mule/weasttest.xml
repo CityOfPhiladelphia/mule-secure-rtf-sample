@@ -1,8 +1,34 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<mule xmlns="http://www.mulesoft.org/schema/mule/core" xmlns:doc="http://www.mulesoft.org/schema/mule/documentation" xmlns:ee="http://www.mulesoft.org/schema/mule/ee/core" xmlns:http="http://www.mulesoft.org/schema/mule/http" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.mulesoft.org/schema/mule/core http://www.mulesoft.org/schema/mule/core/current/mule.xsd http://www.mulesoft.org/schema/mule/http http://www.mulesoft.org/schema/mule/http/current/mule-http.xsd http://www.mulesoft.org/schema/mule/ee/core http://www.mulesoft.org/schema/mule/ee/core/current/mule-ee.xsd">
+<mule xmlns="http://www.mulesoft.org/schema/mule/core" xmlns:doc="http://www.mulesoft.org/schema/mule/documentation" xmlns:ee="http://www.mulesoft.org/schema/mule/ee/core" xmlns:http="http://www.mulesoft.org/schema/mule/http" xmlns:sftp="http://www.mulesoft.org/schema/mule/sftp" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.mulesoft.org/schema/mule/core http://www.mulesoft.org/schema/mule/core/current/mule.xsd http://www.mulesoft.org/schema/mule/http http://www.mulesoft.org/schema/mule/http/current/mule-http.xsd http://www.mulesoft.org/schema/mule/ee/core http://www.mulesoft.org/schema/mule/ee/core/current/mule-ee.xsd http://www.mulesoft.org/schema/mule/sftp http://www.mulesoft.org/schema/mule/sftp/current/mule-sftp.xsd">
   <http:listener-config doc:id="0e35b799-a0a1-4399-a05f-a98e0dca905a" doc:name="HTTP Listener config" name="HTTP_Listener_config">
     <http:listener-connection host="0.0.0.0" port="8081"></http:listener-connection>
   </http:listener-config>
+  <!--
+    Writes the SSH_PRIVATE_KEY secure property (from Keeper via CI) to a file
+    at startup, since connectors like SFTP only accept a key file path.
+    Use identityFile="${sftp.keyPath}" on the SFTP connection.
+  -->
+  <global-property doc:name="Global Property" name="sftp.keyPath" value="${java.io.tmpdir}/sftp/id_key"></global-property>
+  <object doc:name="SFTP key file writer" name="sftpKeyWriter" class="gov.phila.mule.KeyFileWriter">
+    <property key="key" value="${SSH_PRIVATE_KEY}"></property>
+    <property key="path" value="${sftp.keyPath}"></property>
+  </object>
+  <!--
+    SFTP connection using the key written by sftpKeyWriter.
+    Every value can be overridden with an app property in Runtime Manager.
+    Negative control: set sftp.identityFile to a path that doesn't exist and
+    /sftpconnectcheck should report "KEY FILE MISSING".
+  -->
+  <global-property doc:name="Global Property" name="sftp.identityFile" value="${sftp.keyPath}"></global-property>
+  <global-property doc:name="Global Property" name="sftp.host" value="secure-ftp.phila.gov"></global-property>
+  <global-property doc:name="Global Property" name="sftp.port" value="22"></global-property>
+  <global-property doc:name="Global Property" name="sftp.user" value="SVC-PARSSFTPUSER"></global-property>
+  <sftp:config doc:id="b7e3a1d4-2c58-4f9a-8e61-3d0f5a9c7b12" doc:name="SFTP Config" name="SFTP_Config">
+    <sftp:connection host="${sftp.host}" identityFile="${sftp.identityFile}" port="${sftp.port}" username="${sftp.user}">
+      <!-- A failed deploy-time connectivity test only logs; the app still starts -->
+      <reconnection failsDeployment="false"></reconnection>
+    </sftp:connection>
+  </sftp:config>
   <flow doc:id="7ab639d3-31b9-4191-ba75-19b630b6bdf7" name="weasttestFlow">
     <http:listener config-ref="HTTP_Listener_config" doc:id="c391c0fe-7c53-46b3-9010-1ec3b27ee0d3" doc:name="Listener" path="/hellomule"></http:listener>
     <ee:transform doc:id="36566473-761b-4dd9-a33b-ae35bfc60424" doc:name="Transform Message">
@@ -15,5 +41,61 @@ output application/json
 }]]></ee:set-payload>
       </ee:message>
     </ee:transform>
+  </flow>
+  <!-- DEBUG: reports whether the key file was written. Returns no key material. Remove once SFTP is wired up. -->
+  <flow doc:id="5b0d6a52-8f0e-4c1e-9a43-2f7d1c3e6a10" name="sftpKeyCheckFlow">
+    <http:listener config-ref="HTTP_Listener_config" doc:id="9e2c4f17-3b6d-4a8e-b1f5-7c0a2d9e4b38" doc:name="Listener" path="/sftpkeycheck"></http:listener>
+    <ee:transform doc:id="d41a7c3e-6f2b-4e9d-8a15-0b3c9e7f2d64" doc:name="Key file status">
+      <ee:message>
+        <ee:set-payload><![CDATA[%dw 2.0
+output application/json
+---
+java!gov::phila::mule::KeyFileWriter::status()]]></ee:set-payload>
+      </ee:message>
+    </ee:transform>
+  </flow>
+  <!-- DEBUG: opens an SFTP connection on demand and reports which failure (if any) happened. Remove once SFTP is wired up. -->
+  <flow doc:id="e2a9c6f1-4d37-4b8e-a0c5-91f3b7d2e846" name="sftpConnectCheckFlow">
+    <http:listener config-ref="HTTP_Listener_config" doc:id="0c7f3e95-a1b2-4d6c-9e84-5f2a7b3c1d09" doc:name="Listener" path="/sftpconnectcheck"></http:listener>
+    <try doc:id="6f1d8b2a-93e4-4c75-b0a6-2e9c5d7f4a18" doc:name="Try">
+      <sftp:list config-ref="SFTP_Config" directoryPath="." doc:id="a4c2e7b9-5f18-4d3a-8c60-7b9e1f2d5a34" doc:name="List"></sftp:list>
+      <ee:transform doc:id="3b8e5c1f-7a24-4f96-9d03-c6a1e8b2f750" doc:name="Connected">
+        <ee:message>
+          <ee:set-payload><![CDATA[%dw 2.0
+import take from dw::core::Arrays
+output application/json
+---
+{
+  verdict: "OK: connected and logged in with the key file",
+  identityFile: p('sftp.identityFile'),
+  host: p('sftp.host'),
+  user: p('sftp.user'),
+  entryCount: sizeOf(payload),
+  // Basic "ls" of the login directory: names only, capped at 25. Directories get a trailing slash.
+  ls: take(payload map (item) -> item.attributes.fileName ++ (if (item.attributes.directory default false) "/" else ""), 25)
+}]]></ee:set-payload>
+        </ee:message>
+      </ee:transform>
+      <error-handler>
+        <on-error-continue doc:id="8d5a2f7c-1e93-4b60-a7c4-0f6e3b9d2c81" doc:name="On Error Continue" enableNotifications="false" logException="true">
+          <ee:transform doc:id="c9f4a6e2-3d71-4b58-8e0a-5b2c7f1d9e63" doc:name="Classify error">
+            <ee:message>
+              <ee:set-payload><![CDATA[%dw 2.0
+output application/json
+var text = (error.description default "") ++ " " ++ (error.detailedDescription default "")
+---
+{
+  verdict:
+    if (text contains "not found") "KEY FILE MISSING when the connector connected"
+    else "Key file was present when the connector connected (failure is past the key check)",
+  identityFile: p('sftp.identityFile'),
+  errorType: (error.errorType.namespace default "") ++ ":" ++ (error.errorType.identifier default ""),
+  description: error.description
+}]]></ee:set-payload>
+            </ee:message>
+          </ee:transform>
+        </on-error-continue>
+      </error-handler>
+    </try>
   </flow>
 </mule>
