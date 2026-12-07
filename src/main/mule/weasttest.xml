@@ -22,7 +22,7 @@
   <global-property doc:name="Global Property" name="sftp.identityFile" value="${sftp.keyPath}"></global-property>
   <global-property doc:name="Global Property" name="sftp.host" value="secure-ftp.phila.gov"></global-property>
   <global-property doc:name="Global Property" name="sftp.port" value="22"></global-property>
-  <global-property doc:name="Global Property" name="sftp.user" value="SVC-PARSSFTPUSER"></global-property>
+  <global-property doc:name="Global Property" name="sftp.user" value="SVC-PAARS-SFTPUSER"></global-property>
   <sftp:config doc:id="b7e3a1d4-2c58-4f9a-8e61-3d0f5a9c7b12" doc:name="SFTP Config" name="SFTP_Config">
     <sftp:connection host="${sftp.host}" identityFile="${sftp.identityFile}" port="${sftp.port}" username="${sftp.user}">
       <!-- A failed deploy-time connectivity test only logs; the app still starts -->

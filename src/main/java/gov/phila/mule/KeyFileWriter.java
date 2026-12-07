@@ -127,6 +127,7 @@ public class KeyFileWriter implements Initialisable {
             } catch (UnsupportedOperationException ignored) {
                 s.put("permissions", "n/a");
             }
+            s.putAll(publicKeyInfo(lines));
         } catch (Exception e) {
             s.put("error", e.getClass().getSimpleName() + ": " + e.getMessage());
         }
@@ -135,5 +136,52 @@ public class KeyFileWriter implements Initialisable {
 
     private static String markerOrRedacted(String line) {
         return line.startsWith("-----") ? line : "<redacted, not a PEM marker>";
+    }
+
+    private static final byte[] OPENSSH_MAGIC = "openssh-key-v1\0".getBytes(StandardCharsets.US_ASCII);
+
+    /**
+     * Public (non-secret) facts about an OpenSSH-format key: type, whether it is
+     * passphrase-encrypted, and the SHA256 fingerprint of the public key, which
+     * matches `ssh-keygen -lf` and can be compared with the server's authorized key.
+     * These all come from the file's unencrypted header; the private part is never parsed.
+     */
+    private static Map<String, Object> publicKeyInfo(List<String> lines) {
+        Map<String, Object> info = new LinkedHashMap<>();
+        if (lines.isEmpty() || !lines.get(0).contains("OPENSSH PRIVATE KEY")) {
+            info.put("keyType", "not OpenSSH format; fingerprint not computed");
+            return info;
+        }
+        try {
+            String body = String.join("", lines.subList(1, lines.size() - 1));
+            java.nio.ByteBuffer buf = java.nio.ByteBuffer.wrap(Base64.getMimeDecoder().decode(body));
+            byte[] magic = new byte[OPENSSH_MAGIC.length];
+            buf.get(magic);
+            if (!java.util.Arrays.equals(magic, OPENSSH_MAGIC)) {
+                info.put("keyType", "unrecognised OpenSSH header");
+                return info;
+            }
+            String cipher = new String(readString(buf), StandardCharsets.US_ASCII);
+            readString(buf); // kdf name
+            readString(buf); // kdf options
+            int keyCount = buf.getInt();
+            byte[] publicBlob = readString(buf);
+            String keyType = new String(readString(java.nio.ByteBuffer.wrap(publicBlob)), StandardCharsets.US_ASCII);
+            byte[] sha = java.security.MessageDigest.getInstance("SHA-256").digest(publicBlob);
+
+            info.put("keyType", keyType);
+            info.put("encrypted", !"none".equals(cipher));
+            info.put("keyCount", keyCount);
+            info.put("publicKeyFingerprint", "SHA256:" + Base64.getEncoder().withoutPadding().encodeToString(sha));
+        } catch (Exception e) {
+            info.put("keyInfoError", e.getClass().getSimpleName() + ": " + e.getMessage());
+        }
+        return info;
+    }
+
+    private static byte[] readString(java.nio.ByteBuffer buf) {
+        byte[] b = new byte[buf.getInt()];
+        buf.get(b);
+        return b;
     }
 }
