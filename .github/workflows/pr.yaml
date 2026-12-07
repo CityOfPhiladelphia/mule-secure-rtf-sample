@@ -17,3 +17,6 @@ jobs:
     name: Maven Test
     uses: CityOfPhiladelphia/citygeo-shared-workflows/.github/workflows/mulesoft_test.yaml@main
     secrets: inherit
+    with:
+      connectedAppKeeperSecretId: "ZJvc-MEGu_1tudqqfR2OAA"
+      muleEEKeeperSecretId: "SmoI_aGHVHNfdXFZkSShIA"

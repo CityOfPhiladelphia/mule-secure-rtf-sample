@@ -12,7 +12,7 @@
     Use semantic versioning. You must increase this to a new value in
     order to deploy new code
   -->
-  <version>1.1.0</version>
+  <version>1.2.3</version>
   <packaging>mule-application</packaging>
   <!-- Human-readable name for the plugin -->
   <name>Connect Test</name>
@@ -97,8 +97,8 @@
               -->
               <resources>
                 <cpu>
-                  <reserved>70m</reserved>
-                  <limit>70m</limit>
+                  <reserved>100m</reserved>
+                  <limit>100m</limit>
                 </cpu>
                 <memory>
                   <reserved>700Mi</reserved>
@@ -132,6 +132,23 @@
       <artifactId>mule-sockets-connector</artifactId>
       <version>1.2.5</version>
       <classifier>mule-plugin</classifier>
+    </dependency>
+    <!--
+      Pinned: 2.7.3 was checked to only read identityFile at connect time
+      (after KeyFileWriter runs). Re-check startup ordering when upgrading.
+    -->
+    <dependency>
+      <groupId>org.mule.connectors</groupId>
+      <artifactId>mule-sftp-connector</artifactId>
+      <version>2.7.3</version>
+      <classifier>mule-plugin</classifier>
+    </dependency>
+    <!-- Mule API for the custom Java classes in src/main/java. Provided by the runtime. -->
+    <dependency>
+      <groupId>org.mule.runtime</groupId>
+      <artifactId>mule-api</artifactId>
+      <version>1.9.0</version>
+      <scope>provided</scope>
     </dependency>
   </dependencies>
   <repositories>
